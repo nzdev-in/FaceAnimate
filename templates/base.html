@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}FaceMotion{% endblock %}</title>
+<style>
+:root{--bg:#f5f3ef;--panel:#fff;--line:#e4dfd6;--text:#1c1a17;--muted:#6f6a61;--acc:#e8572e;--ink:#fff;--soft:#efeae2;--ok:#1f8a5b;--err:#c4321f}
+@media (prefers-color-scheme:dark){:root{--bg:#111215;--panel:#1a1c21;--line:#2a2d35;--text:#ecebe8;--muted:#9a9ca5;--acc:#ff7a52;--ink:#1a0d07;--soft:#22252c;--ok:#3ccf8e;--err:#ff6b55}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.02em;text-decoration:none}
+.brand span{color:var(--acc)}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+h1{font-size:30px;letter-spacing:-.03em;margin:0 0 6px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 12px}
+.muted{color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--soft);color:var(--text);padding:9px 14px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--ink)}
+.btn.big{padding:13px 22px;font-size:16px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.err{background:var(--err)}.dot.warn{background:#e0a100}
+input[type=text]{width:100%;background:var(--soft);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 10px;font:inherit}
+.err{color:var(--err)}
+pre{background:var(--soft);border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:260px;white-space:pre-wrap;word-break:break-word}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header>
+  <a class="brand" href="/">Face<span>Motion</span></a>
+  <div id="engineBox">{% block header %}{% endblock %}</div>
+</header>
+<main>{% block body %}{% endblock %}</main>
+{% block script %}{% endblock %}
+</body>
+</html>

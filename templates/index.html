@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+.hero{margin-bottom:20px}
+.banner{display:none;margin-bottom:16px;border-left:4px solid var(--err)}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:16px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.drop{border:2px dashed var(--line);border-radius:14px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;overflow:hidden;position:relative;color:var(--muted);padding:16px}
+.drop:hover,.drop.over{border-color:var(--acc);color:var(--text)}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.motions{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:430px;overflow:auto;padding:2px}
+.m{border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--soft);position:relative}
+.m.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+.m video,.m .ph{width:100%;aspect-ratio:1;object-fit:cover;display:flex;align-items:center;justify-content:center;background:#000;color:#bbb;font-size:28px}
+.m .lab{padding:6px 8px;font-size:12px;font-weight:600}
+.actions{display:flex;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.g{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel);text-decoration:none}
+.g video,.g img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#000}
+.g div{padding:6px 9px;font-size:12px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);max-width:520px;width:calc(100% - 32px);padding:22px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.opt{display:flex;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--acc)}
+#recBox{display:none;margin-top:12px}
+.photoBtns{display:flex;gap:8px;margin-top:10px}
+.photoBtns .btn{flex:1;justify-content:center}
+#snapBox{display:none;position:relative;margin-top:10px}
+#snapBox video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;transform:scaleX(-1);background:#000;display:block}
+#snapCount{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:84px;font-weight:800;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6);pointer-events:none}
+#snapGuide{position:absolute;left:22%;top:12%;width:56%;height:70%;border:2px dashed rgba(255,255,255,.7);border-radius:50%;pointer-events:none}
+#snapFlash{position:absolute;inset:0;background:#fff;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .25s}
+#recBox video{width:100%;max-width:360px;border-radius:12px;transform:scaleX(-1);background:#000}
+</style>
+{% endblock %}
+{% block header %}
+<button class="pill" id="engineBtn" style="border:0;cursor:pointer"><span class="dot" id="engineDot"></span><span id="engineTxt">Checking engine…</span> <span id="gear">⚙</span></button>
+{% endblock %}
+{% block body %}
+<div class="hero">
+  <h1>Bring any photo to life.</h1>
+  <div class="muted">Upload a portrait, pick a motion, and get a realistic animated video of that face.</div>
+</div>
+
+<div class="card banner" id="banner"></div>
+
+<div class="grid">
+  <div class="card">
+    <h2>1 · Photo</h2>
+    <label class="drop" id="drop">
+      <span id="dropTxt">Drop a portrait here, or use the buttons below<br><small>Front-facing face works best</small></span>
+      <input type="file" id="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+    </label>
+    <div id="snapBox">
+      <video id="snapVideo" playsinline muted></video>
+      <div id="snapGuide"></div><div id="snapCount"></div><div id="snapFlash"></div>
+    </div>
+    <div class="photoBtns" id="photoBtns">
+      <button class="btn" type="button" id="uploadBtn">⬆ Upload</button>
+      <button class="btn" type="button" id="snapBtn">📷 Take photo</button>
+    </div>
+    <div class="photoBtns" id="snapBtns" style="display:none">
+      <button class="btn pri" type="button" id="snapNow">● Capture (3 s)</button>
+      <button class="btn" type="button" id="snapCancel">Cancel</button>
+    </div>
+    <div class="muted" id="snapMsg" style="font-size:13px;margin-top:6px"></div>
+  </div>
+  <div class="card">
+    <h2>2 · Motion</h2>
+    <div class="motions" id="motions"><div class="muted">Loading motions…</div></div>
+    <div id="recBox">
+      <video id="recVideo" playsinline muted></video>
+      <div class="actions" style="margin-top:8px">
+        <button class="btn pri" id="recStart">● Record 5 seconds</button>
+        <span class="muted" id="recMsg">Look at the camera, then talk, smile, nod.</span>
+      </div>
+    </div>
+    <input type="file" id="motionFile" accept="video/*" hidden>
+  </div>
+</div>
+
+<div class="actions">
+  <button class="btn pri big" id="go" disabled>Animate ✨</button>
+  <span class="muted" id="goMsg">Choose a photo and a motion.</span>
+</div>
+
+<div style="margin-top:36px">
+  <h2>Your animations</h2>
+  <div class="gallery" id="gallery"><div class="muted">Nothing yet.</div></div>
+</div>
+
+<dialog id="dlg">
+  <h2>Engine</h2>
+  <label class="opt"><input type="radio" name="mode" value="local"><div><b>This computer</b><div class="muted">Free and offline. Runs on your CPU, slower (a few minutes per clip).</div></div></label>
+  <label class="opt"><input type="radio" name="mode" value="remote"><div><b>Remote worker (Colab GPU / Hugging Face)</b><div class="muted">Fast. Start the notebook, then paste the URL it prints.</div>
+    <input type="text" id="remoteUrl" placeholder="https://xxxx.trycloudflare.com  or  https://you-facemotion.hf.space" style="margin-top:8px">
+    <input type="text" id="remoteToken" placeholder="Worker token (only if the worker has WORKER_TOKEN set)" style="margin-top:6px"></div></label>
+  <div class="muted" id="dlgMsg" style="min-height:1.5em;margin-bottom:10px"></div>
+  <div class="actions" style="margin-top:0"><button class="btn pri" id="saveEngine">Save &amp; test</button><button class="btn" onclick="dlg.close()">Close</button></div>
+</dialog>
+{% endblock %}
+
+{% block script %}
+<script>
+const $ = s => document.querySelector(s);
+let photo = null, motion = null, motionFile = null, settings = {}, canConfigure = true;
+
+// ---------- engine status
+async function loadHealth(){
+  const h = await (await fetch('/api/health')).json();
+  settings = h.settings; canConfigure = h.can_configure;
+  const dot = $('#engineDot'), txt = $('#engineTxt'), ban = $('#banner');
+  ban.style.display = 'none';
+  $('#gear').style.display = canConfigure ? '' : 'none';
+  $('#engineBtn').style.cursor = canConfigure ? 'pointer' : 'default';
+  if (settings.mode === 'remote') {
+    dot.className = 'dot ok'; txt.textContent = canConfigure ? 'Engine: remote worker' : 'AI engine online';
+  } else if (!h.liveportrait_found) {
+    dot.className = 'dot err'; txt.textContent = 'Engine: not installed';
+    ban.style.display = 'block';
+    ban.innerHTML = `<b>LivePortrait isn't installed yet.</b> Run <code>setup_windows.bat</code> (Windows) or <code>./setup.sh</code> (Mac/Linux), then restart. Expected folder: <code>${h.liveportrait_dir}</code>. Or switch the engine to Google Colab.`;
+  } else if (!h.weights_found) {
+    dot.className = 'dot err'; txt.textContent = 'Engine: weights missing';
+    ban.style.display = 'block'; ban.innerHTML = '<b>Model weights are missing.</b> Run <code>python download_weights.py</code> and restart.';
+  } else {
+    const d = h.device;
+    dot.className = 'dot ' + (d === 'torch-missing' ? 'err' : d === 'checking' ? 'warn' : 'ok');
+    txt.textContent = 'Engine: this computer' + (d && d !== 'checking' ? ` (${d.toUpperCase()})` : ' (checking…)');
+    if (d === 'checking') setTimeout(loadHealth, 4000);
+  }
+}
+$('#engineBtn').onclick = () => {
+  if (!canConfigure) return;
+  document.querySelector(`input[name=mode][value=${settings.mode||'local'}]`).checked = true;
+  $('#remoteUrl').value = settings.remote_url || ''; $('#dlgMsg').textContent = ''; dlg.showModal();
+};
+$('#saveEngine').onclick = async () => {
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  $('#dlgMsg').textContent = 'Saving…';
+  const r = await (await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({mode, remote_url: $('#remoteUrl').value, ...($('#remoteToken').value ? {remote_token: $('#remoteToken').value} : {})})})).json();
+  $('#dlgMsg').innerHTML = r.ok ? (mode === 'remote' ? `<span style="color:var(--ok)">Connected to worker (${(r.remote.device || 'ready').toUpperCase()}).</span>` : 'Saved.') : `<span class="err">${r.error}</span>`;
+  await loadHealth(); loadMotions();
+};
+
+// ---------- photo
+const drop = $('#drop');
+function setPhoto(f){
+  if (!f || !/image\/(jpeg|png)/.test(f.type)) { alert('Please choose a JPG or PNG photo.'); return; }
+  photo = f;
+  drop.querySelector('img')?.remove();
+  const img = document.createElement('img'); img.src = URL.createObjectURL(f); drop.append(img);
+  refresh();
+}
+$('#file').onchange = e => setPhoto(e.target.files[0]);
+$('#uploadBtn').onclick = () => $('#file').click();
+
+// ---------- take a photo with the webcam
+let snapStream = null, snapping = false;
+async function openSnap(){
+  $('#snapMsg').textContent = '';
+  try {
+    snapStream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280}, height:{ideal:960}, facingMode:'user'}, audio:false});
+  } catch (e) {
+    $('#snapMsg').innerHTML = '<span class="err">Camera blocked or not found. Allow camera access in the browser (and use http://127.0.0.1 or https).</span>';
+    return;
+  }
+  const v = $('#snapVideo'); v.srcObject = snapStream; await v.play();
+  drop.style.display = 'none'; $('#snapBox').style.display = 'block';
+  $('#photoBtns').style.display = 'none'; $('#snapBtns').style.display = 'flex';
+  $('#snapMsg').textContent = 'Face the camera, good light, keep your face inside the oval.';
+}
+function closeSnap(){
+  snapStream?.getTracks().forEach(t => t.stop()); snapStream = null; snapping = false;
+  $('#snapBox').style.display = 'none'; drop.style.display = '';
+  $('#photoBtns').style.display = 'flex'; $('#snapBtns').style.display = 'none';
+  $('#snapCount').textContent = ''; $('#snapNow').disabled = false;
+}
+function capture(){
+  const v = $('#snapVideo'), side = Math.min(v.videoWidth, v.videoHeight);
+  const c = document.createElement('canvas'); c.width = c.height = side;
+  const g = c.getContext('2d');
+  g.translate(side, 0); g.scale(-1, 1);            // save it mirrored, exactly like the preview
+  g.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, side, side);
+  $('#snapFlash').style.opacity = 1; setTimeout(() => $('#snapFlash').style.opacity = 0, 200);
+  c.toBlob(b => {
+    closeSnap();
+    setPhoto(new File([b], 'camera-photo.jpg', {type:'image/jpeg'}));
+    $('#snapBtn').textContent = '📷 Retake';
+    $('#snapMsg').textContent = 'Photo taken. Pick a motion and click Animate.';
+  }, 'image/jpeg', 0.92);
+}
+$('#snapBtn').onclick = openSnap;
+$('#snapCancel').onclick = () => { closeSnap(); $('#snapMsg').textContent = ''; };
+$('#snapNow').onclick = () => {
+  if (snapping || !snapStream) return;
+  snapping = true; $('#snapNow').disabled = true;
+  let n = 3; $('#snapCount').textContent = n;
+  const iv = setInterval(() => {
+    n--;
+    if (n > 0) { $('#snapCount').textContent = n; return; }
+    clearInterval(iv); $('#snapCount').textContent = ''; capture();
+  }, 1000);
+};
+['dragover','dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); setPhoto(e.dataTransfer.files[0]); });
+
+// ---------- motions
+function card(label, inner, onPick, key){
+  const d = document.createElement('div'); d.className = 'm'; d.dataset.key = key;
+  d.innerHTML = inner + `<div class="lab">${label}</div>`;
+  d.onclick = () => { onPick(); document.querySelectorAll('.m').forEach(x => x.classList.toggle('on', x === d)); refresh(); };
+  return d;
+}
+async function loadMotions(){
+  const box = $('#motions'); box.innerHTML = '<div class="muted">Loading motions…</div>';
+  const r = await (await fetch('/api/drivings')).json();
+  box.innerHTML = '';
+  box.append(card('Record my face', '<div class="ph">🎥</div>', () => { motion = null; motionFile = null; openRecorder(); }, 'rec'));
+  box.append(card('Upload a video', '<div class="ph">⬆</div>', () => { motion = null; $('#motionFile').click(); }, 'upload'));
+  for (const it of r.items) {
+    const inner = it.preview ? `<video src="${it.preview}" muted loop playsinline autoplay preload="metadata"></video>` : '<div class="ph">◆</div>';
+    box.append(card(it.label, inner, () => { motion = it.name; motionFile = null; closeRecorder(); }, it.name));
+  }
+  if (r.error) { const e = document.createElement('div'); e.className = 'err'; e.style.gridColumn = '1/-1'; e.textContent = r.error; box.append(e); }
+  else if (!r.items.length) { const e = document.createElement('div'); e.className = 'muted'; e.style.gridColumn = '1/-1'; e.textContent = 'No built-in motions found (LivePortrait not installed yet). You can still record or upload your own.'; box.append(e); }
+  const first = box.querySelector('.m[data-key$=".mp4"]');
+  if (first && !motion && !motionFile) first.click();
+}
+$('#motionFile').onchange = e => { const f = e.target.files[0]; if (f) { motionFile = f; closeRecorder(); $('#goMsg').textContent = 'Using your video: ' + f.name; refresh(); } };
+
+// ---------- webcam recorder for a custom motion
+let camStream = null;
+async function openRecorder(){
+  $('#recBox').style.display = 'block';
+  try { camStream = await navigator.mediaDevices.getUserMedia({video:{width:640,height:640,facingMode:'user'}, audio:false});
+    $('#recVideo').srcObject = camStream; await $('#recVideo').play(); }
+  catch { $('#recMsg').textContent = 'Camera blocked. Allow camera access, or upload a video instead.'; }
+  refresh();
+}
+function closeRecorder(){ $('#recBox').style.display = 'none'; camStream?.getTracks().forEach(t => t.stop()); camStream = null; }
+$('#recStart').onclick = () => {
+  if (!camStream) return;
+  const type = ['video/webm;codecs=vp8','video/webm','video/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const rec = new MediaRecorder(camStream, type ? {mimeType:type} : undefined), chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    const ext = (rec.mimeType||'').includes('mp4') ? 'mp4' : 'webm';
+    motionFile = new File(chunks, 'my-motion.' + ext, {type: rec.mimeType || 'video/webm'});
+    $('#recMsg').textContent = 'Recorded! Ready to animate.'; $('#recStart').disabled = false; refresh();
+  };
+  rec.start(); $('#recStart').disabled = true;
+  let n = 5; $('#recMsg').textContent = `Recording… ${n}`;
+  const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); rec.stop(); } else $('#recMsg').textContent = `Recording… ${n}`; }, 1000);
+};
+
+// ---------- go
+function refresh(){
+  const ok = photo && (motion || motionFile);
+  $('#go').disabled = !ok;
+  if (!photo) $('#goMsg').textContent = 'Choose a photo.';
+  else if (!(motion || motionFile)) $('#goMsg').textContent = 'Choose a motion.';
+  else $('#goMsg').textContent = settings.mode === 'remote' ? 'Sent to the AI engine. Takes from under a minute (GPU) to a few minutes (CPU).' : 'Runs on this computer. On a CPU this takes a few minutes.';
+}
+$('#go').onclick = async () => {
+  const fd = new FormData(); fd.append('image', photo);
+  if (motionFile) fd.append('driving_file', motionFile); else fd.append('driving', motion);
+  $('#go').disabled = true; $('#goMsg').textContent = 'Uploading…';
+  const r = await fetch('/api/jobs', {method:'POST', body: fd}); const j = await r.json();
+  if (!r.ok) { $('#goMsg').innerHTML = `<span class="err">${j.error}</span>`; $('#go').disabled = false; return; }
+  location.href = j.url;
+};
+
+// ---------- gallery
+async function loadGallery(){
+  const r = await (await fetch('/api/jobs')).json(); const g = $('#gallery');
+  if (!r.items.length) return;
+  g.innerHTML = '';
+  for (const j of r.items) {
+    const a = document.createElement('a'); a.className = 'g'; a.href = '/job/' + j.id;
+    const media = j.result_url ? `<video src="${j.result_url}" muted loop playsinline autoplay></video>` : `<img src="${j.source_url}" alt="">`;
+    const st = {done:'✓ Done', error:'✕ Failed', running:'● Animating…', queued:'… Queued'}[j.status];
+    a.innerHTML = media + `<div>${st}</div>`; g.append(a);
+  }
+}
+loadHealth().then(loadMotions); loadGallery();
+</script>
+{% endblock %}
